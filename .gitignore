@@ -23,3 +23,6 @@ htmlcov/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Environment template
+!.env.example

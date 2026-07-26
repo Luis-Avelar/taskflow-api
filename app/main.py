@@ -1,11 +1,14 @@
 from fastapi import FastAPI
 
 from app.api.v1.health import router as health_router
+from app.core.config import get_settings
 
+
+settings = get_settings()
 
 app = FastAPI(
-    title="TaskFlow API",
-    version="0.1.0",
+    title=settings.app_name,
+    version=settings.app_version,
     description="API REST para la gestión de proyectos y tareas.",
 )
 
@@ -13,8 +16,8 @@ app = FastAPI(
 @app.get("/")
 def read_root() -> dict[str, str]:
     return {
-        "name": "TaskFlow API",
-        "version": "0.1.0",
+        "name": settings.app_name,
+        "version": settings.app_version,
         "documentation": "/docs",
     }
 
