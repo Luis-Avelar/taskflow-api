@@ -15,7 +15,14 @@ The current backend foundation includes:
 - PostgreSQL connection with SQLAlchemy 2.x
 - Database migrations with Alembic
 - Initial `Organization` domain model
-- Automated configuration, database connection and health-check tests
+- Organization API with creation, listing and retrieval endpoints
+- Pydantic request and response schemas
+- Repository and service layers
+- Request-scoped SQLAlchemy sessions
+- Duplicate slug handling with HTTP 409
+- Pagination with stable ordering
+- Dedicated PostgreSQL test database
+- Automated API, configuration, database and health-check tests
 
 ## Technology stack
 
@@ -43,12 +50,13 @@ taskflow-api/
 ├── alembic/
 │   ├── versions/
 │   │   └── 57e49450339c_create_organizations_table.py
-│   ├── env.py
-│   └── script.py.mako
+│   └── env.py
 ├── app/
 │   ├── api/
+│   │   ├── dependencies.py
 │   │   └── v1/
-│   │       └── health.py
+│   │       ├── health.py
+│   │       └── organizations.py
 │   ├── core/
 │   │   └── config.py
 │   ├── db/
@@ -56,16 +64,19 @@ taskflow-api/
 │   │   └── session.py
 │   ├── models/
 │   │   └── organization.py
+│   ├── repositories/
+│   │   └── organization.py
+│   ├── schemas/
+│   │   └── organization.py
+│   ├── services/
+│   │   └── organization.py
 │   └── main.py
 ├── tests/
+│   ├── conftest.py
 │   ├── test_config.py
 │   ├── test_database.py
-│   └── test_health.py
-├── .env.example
-├── .gitignore
-├── alembic.ini
-├── README.md
-└── requirements.txt
+│   ├── test_health.py
+│   └── test_organizations.py
 ```
 
 ## Local installation
@@ -120,6 +131,7 @@ APP_NAME=TaskFlow API
 APP_VERSION=0.1.0
 ENVIRONMENT=development
 DATABASE_URL=postgresql+psycopg://taskflow_user:your_password@127.0.0.1:5432/taskflow_db
+TEST_DATABASE_URL=postgresql+psycopg://taskflow_user:your_password@127.0.0.1:5432/taskflow_test
 ```
 
 The real `.env` file is ignored by Git and must not be committed.
@@ -158,13 +170,33 @@ Local endpoints:
 
 ## Run automated tests
 
-PostgreSQL must be running and the `.env` configuration must be valid.
+PostgreSQL must be running. Development and testing must use separate databases.
+
+Apply migrations to the test database:
+
+```bash
+alembic -x test=true upgrade head
+```
+
+Run the complete test suite:
 
 ```bash
 pytest -v
 ```
 
-The current database test executes only a controlled `SELECT 1` query and does not modify stored information.
+Tests use `taskflow_test` and isolated transactions. Each transaction is rolled back after the test, preventing test data from contaminating the development database.
+
+## Organization API
+
+Available endpoints:
+
+- `POST /api/v1/organizations`
+- `GET /api/v1/organizations`
+- `GET /api/v1/organizations/{organization_id}`
+
+Possible responses: `201`, `200`, `409`, `404` and `422`.
+
+The listing endpoint supports `offset` and `limit`.
 
 ## Current domain model
 
@@ -181,11 +213,8 @@ The initial organization entity contains:
 
 ## Planned features
 
-- Organization API schemas and CRUD endpoints
 - Project CRUD operations
 - Task CRUD operations
-- Request data validation
 - User authentication and authorization
-- Dedicated test database
 - Docker support
 - Continuous integration and deployment

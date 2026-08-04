@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +15,10 @@ class Settings(BaseSettings):
         validation_alias="DATABASE_URL",
         min_length=1,
     )
+    test_database_url: str = Field(
+        validation_alias="TEST_DATABASE_URL",
+        min_length=1,
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -22,6 +26,15 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_database_urls(self) -> Self:
+        if self.database_url == self.test_database_url:
+            raise ValueError(
+                "TEST_DATABASE_URL must be different from DATABASE_URL"
+            )
+
+        return self
 
 
 @lru_cache

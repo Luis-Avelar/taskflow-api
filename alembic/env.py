@@ -14,9 +14,17 @@ settings = get_settings()
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
+x_arguments = context.get_x_argument(as_dictionary=True)
+
+database_url = (
+    settings.test_database_url
+    if x_arguments.get("test", "").lower() == "true"
+    else settings.database_url
+)
+
 config.set_main_option(
     "sqlalchemy.url",
-    settings.database_url.replace("%", "%%"),
+    database_url.replace("%", "%%"),
 )
 
 target_metadata = Base.metadata
