@@ -1,10 +1,8 @@
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from app.db.session import engine
 
-
-def test_database_connection() -> None:
-    with engine.connect() as connection:
-        result = connection.execute(text("SELECT 1")).scalar_one()
+def test_database_connection(db_session: Session) -> None:
+    result = db_session.execute(text("SELECT 1")).scalar_one()
 
     assert result == 1
