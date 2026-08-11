@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
@@ -9,6 +9,7 @@ from app.schemas.organization import (
     OrganizationCreate,
     OrganizationListResponse,
     OrganizationRead,
+    OrganizationUpdate,
 )
 from app.services.organization import (
     OrganizationNotFoundError,
@@ -97,3 +98,68 @@ def get_organization(
         ) from exc
 
     return OrganizationRead.model_validate(organization)
+
+
+@router.patch(
+    "/{organization_id}",
+    response_model=OrganizationRead,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "description": "Organization not found."
+        },
+        status.HTTP_409_CONFLICT: {
+            "description": "An organization with this slug already exists."
+        },
+    },
+)
+def update_organization(
+    organization_id: UUID,
+    payload: OrganizationUpdate,
+    db: Annotated[Session, Depends(get_db)],
+) -> OrganizationRead:
+    service = OrganizationService(db)
+
+    try:
+        organization = service.update(
+            organization_id,
+            changes=payload.model_dump(exclude_unset=True),
+        )
+    except OrganizationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organization not found.",
+        ) from exc
+    except OrganizationSlugConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An organization with this slug already exists.",
+        ) from exc
+
+    return OrganizationRead.model_validate(organization)
+
+
+@router.delete(
+    "/{organization_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "description": "Organization not found."
+        }
+    },
+)
+def delete_organization(
+    organization_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    service = OrganizationService(db)
+
+    try:
+        service.delete(organization_id)
+    except OrganizationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organization not found.",
+        ) from exc
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
