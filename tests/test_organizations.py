@@ -230,3 +230,353 @@ def test_list_organizations_with_excessive_limit_returns_422(
     )
 
     assert response.status_code == 422
+
+
+def test_patch_organization_name_preserves_other_fields(
+    client: TestClient,
+) -> None:
+    create_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "Nexora",
+            "slug": "nexora",
+        },
+    )
+    original = create_response.json()
+
+    response = client.patch(
+        f"/api/v1/organizations/{original['id']}",
+        json={
+            "name": "  Nexora Digital  ",
+        },
+    )
+
+    assert response.status_code == 200
+
+    updated = response.json()
+
+    assert updated["name"] == "Nexora Digital"
+    assert updated["slug"] == original["slug"]
+    assert updated["id"] == original["id"]
+    assert updated["created_at"] == original["created_at"]
+
+
+def test_patch_organization_slug_preserves_name(
+    client: TestClient,
+) -> None:
+    create_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "Nexora",
+            "slug": "nexora",
+        },
+    )
+    original = create_response.json()
+
+    response = client.patch(
+        f"/api/v1/organizations/{original['id']}",
+        json={
+            "slug": "nexora-digital",
+        },
+    )
+
+    assert response.status_code == 200
+
+    updated = response.json()
+
+    assert updated["slug"] == "nexora-digital"
+    assert updated["name"] == original["name"]
+    assert updated["id"] == original["id"]
+    assert updated["created_at"] == original["created_at"]
+
+
+def test_patch_organization_name_and_slug_returns_updated_fields(
+    client: TestClient,
+) -> None:
+    create_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "Nexora",
+            "slug": "nexora",
+        },
+    )
+    original = create_response.json()
+
+    response = client.patch(
+        f"/api/v1/organizations/{original['id']}",
+        json={
+            "name": "Nexora Digital",
+            "slug": "nexora-digital",
+        },
+    )
+
+    assert response.status_code == 200
+
+    updated = response.json()
+
+    assert updated["name"] == "Nexora Digital"
+    assert updated["slug"] == "nexora-digital"
+    assert updated["id"] == original["id"]
+    assert updated["created_at"] == original["created_at"]
+
+
+def test_patch_organization_with_empty_body_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/organizations/00000000-0000-0000-0000-000000000001",
+        json={},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_organization_with_blank_name_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/organizations/00000000-0000-0000-0000-000000000001",
+        json={"name": "   "},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_organization_with_invalid_slug_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/organizations/00000000-0000-0000-0000-000000000001",
+        json={"slug": "Nexora Digital"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_organization_with_unexpected_field_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/organizations/00000000-0000-0000-0000-000000000001",
+        json={"id": "unexpected"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_organization_with_null_field_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/organizations/00000000-0000-0000-0000-000000000001",
+        json={"name": None},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_organization_with_both_fields_null_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/organizations/00000000-0000-0000-0000-000000000001",
+        json={
+            "name": None,
+            "slug": None,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_organization_with_invalid_uuid_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/organizations/not-a-valid-uuid",
+        json={"name": "Nexora Digital"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_patch_unknown_organization_returns_404(
+    client: TestClient,
+) -> None:
+    response = client.patch(
+        "/api/v1/organizations/00000000-0000-0000-0000-000000000001",
+        json={"name": "Nexora Digital"},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Organization not found."
+    }
+
+
+def test_patch_organization_allows_same_slug(
+    client: TestClient,
+) -> None:
+    create_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "Nexora",
+            "slug": "nexora",
+        },
+    )
+    organization = create_response.json()
+
+    response = client.patch(
+        f"/api/v1/organizations/{organization['id']}",
+        json={
+            "slug": "nexora",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["slug"] == "nexora"
+
+
+def test_patch_organization_to_existing_slug_returns_409(
+    client: TestClient,
+) -> None:
+    first_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "Nexora",
+            "slug": "nexora",
+        },
+    )
+    second_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "TaskFlow",
+            "slug": "taskflow",
+        },
+    )
+
+    first = first_response.json()
+    second = second_response.json()
+
+    conflict_response = client.patch(
+        f"/api/v1/organizations/{first['id']}",
+        json={
+            "slug": second["slug"],
+        },
+    )
+
+    assert conflict_response.status_code == 409
+    assert conflict_response.json() == {
+        "detail": "An organization with this slug already exists."
+    }
+
+    original_response = client.get(
+        f"/api/v1/organizations/{first['id']}"
+    )
+
+    assert original_response.status_code == 200
+    assert original_response.json()["slug"] == "nexora"
+
+
+def test_delete_existing_organization_returns_204_without_body(
+    client: TestClient,
+) -> None:
+    create_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "Nexora",
+            "slug": "nexora",
+        },
+    )
+    organization_id = create_response.json()["id"]
+
+    response = client.delete(
+        f"/api/v1/organizations/{organization_id}"
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+
+
+def test_delete_removes_organization_and_decreases_total(
+    client: TestClient,
+) -> None:
+    first_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "Nexora",
+            "slug": "nexora",
+        },
+    )
+    client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "TaskFlow",
+            "slug": "taskflow",
+        },
+    )
+
+    organization_id = first_response.json()["id"]
+
+    before_delete = client.get("/api/v1/organizations")
+    delete_response = client.delete(
+        f"/api/v1/organizations/{organization_id}"
+    )
+    after_delete = client.get("/api/v1/organizations")
+    deleted_organization = client.get(
+        f"/api/v1/organizations/{organization_id}"
+    )
+
+    assert before_delete.json()["total"] == 2
+    assert delete_response.status_code == 204
+    assert after_delete.json()["total"] == 1
+    assert deleted_organization.status_code == 404
+
+
+def test_delete_unknown_organization_returns_404(
+    client: TestClient,
+) -> None:
+    response = client.delete(
+        "/api/v1/organizations/00000000-0000-0000-0000-000000000001"
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Organization not found."
+    }
+
+
+def test_delete_organization_with_invalid_uuid_returns_422(
+    client: TestClient,
+) -> None:
+    response = client.delete(
+        "/api/v1/organizations/not-a-valid-uuid"
+    )
+
+    assert response.status_code == 422
+
+
+def test_delete_organization_twice_returns_404_on_second_request(
+    client: TestClient,
+) -> None:
+    create_response = client.post(
+        "/api/v1/organizations",
+        json={
+            "name": "Nexora",
+            "slug": "nexora",
+        },
+    )
+    organization_id = create_response.json()["id"]
+
+    first_delete = client.delete(
+        f"/api/v1/organizations/{organization_id}"
+    )
+    second_delete = client.delete(
+        f"/api/v1/organizations/{organization_id}"
+    )
+
+    assert first_delete.status_code == 204
+    assert second_delete.status_code == 404
+    assert second_delete.json() == {
+        "detail": "Organization not found."
+    }

@@ -15,7 +15,7 @@ The current backend foundation includes:
 - PostgreSQL connection with SQLAlchemy 2.x
 - Database migrations with Alembic
 - Initial `Organization` domain model
-- Organization API with creation, listing and retrieval endpoints
+- Organization API with creation, listing, retrieval, partial update and deletion endpoints
 - Pydantic request and response schemas
 - Repository and service layers
 - Request-scoped SQLAlchemy sessions
@@ -193,8 +193,46 @@ Available endpoints:
 - `POST /api/v1/organizations`
 - `GET /api/v1/organizations`
 - `GET /api/v1/organizations/{organization_id}`
+- `PATCH /api/v1/organizations/{organization_id}`
+- `DELETE /api/v1/organizations/{organization_id}`
 
-Possible responses: `201`, `200`, `409`, `404` and `422`.
+### Partial update
+
+`PATCH` updates only the fields included in the request.
+
+Example:
+
+```json
+{
+  "name": "Nexora Digital"
+}
+```
+The omitted `slug` remains unchanged.
+
+A successful partial update returns `200 OK` with the complete updated organization, including `id`, `name`, `slug`, `created_at` and `updated_at`.
+
+It is also possible to update the slug or both fields.
+
+Empty bodies, explicit `null` values, unexpected fields and invalid values return `422`.
+
+A slug already used by another organization returns `409`.
+
+### Delete
+
+`DELETE` performs a physical hard delete of the organization.
+
+Example: `DELETE /api/v1/organizations/{organization_id}`
+
+A successful deletion returns `204 No Content` with an empty response body.
+
+Possible responses include:
+
+- `200 OK` for successful retrieval and partial update
+- `201 Created` for successful creation
+- `204 No Content` for successful deletion
+- `404 Not Found` when a valid organization UUID does not exist
+- `409 Conflict` when a slug is already in use
+- `422 Unprocessable Entity` for invalid request data
 
 The listing endpoint supports `offset` and `limit`.
 

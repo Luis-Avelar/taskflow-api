@@ -20,6 +20,17 @@ class OrganizationService:
         self.db = db
         self.repository = OrganizationRepository(db)
 
+    @staticmethod
+    def _is_slug_conflict(exc: IntegrityError) -> bool:
+        diagnostic = getattr(exc.orig, "diag", None)
+        constraint_name = getattr(
+            diagnostic,
+            "constraint_name",
+            None,
+        )
+
+        return constraint_name == "uq_organizations_slug"
+
     def create(self, *, name: str, slug: str) -> Organization:
         existing_organization = self.repository.get_by_slug(slug)
 
@@ -36,19 +47,57 @@ class OrganizationService:
         except IntegrityError as exc:
             self.db.rollback()
 
-            diagnostic = getattr(exc.orig, "diag", None)
-            constraint_name = getattr(
-                diagnostic,
-                "constraint_name",
-                None,
-            )
-
-            if constraint_name == "uq_organizations_slug":
+            if self._is_slug_conflict(exc):
                 raise OrganizationSlugConflictError from exc
 
             raise
 
         return organization
+
+    def update(
+        self,
+        organization_id: UUID,
+        *,
+        changes: dict[str, str],
+    ) -> Organization:
+        organization = self.get_by_id(organization_id)
+
+        new_slug = changes.get("slug")
+
+        if new_slug is not None and new_slug != organization.slug:
+            existing_organization = self.repository.get_by_slug(
+                new_slug
+            )
+
+            if existing_organization is not None:
+                raise OrganizationSlugConflictError
+
+        try:
+            organization = self.repository.update(
+                organization,
+                changes=changes,
+            )
+            self.db.commit()
+            self.db.refresh(organization)
+        except IntegrityError as exc:
+            self.db.rollback()
+
+            if self._is_slug_conflict(exc):
+                raise OrganizationSlugConflictError from exc
+
+            raise
+
+        return organization
+
+    def delete(self, organization_id: UUID) -> None:
+        organization = self.get_by_id(organization_id)
+
+        try:
+            self.repository.delete(organization)
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            raise
 
     def get_by_id(self, organization_id: UUID) -> Organization:
         organization = self.repository.get_by_id(organization_id)

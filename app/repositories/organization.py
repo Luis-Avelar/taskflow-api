@@ -48,6 +48,23 @@ class OrganizationRepository:
 
         return list(self.db.scalars(statement).all())
 
+    def update(
+        self,
+        organization: Organization,
+        *,
+        changes: dict[str, str],
+    ) -> Organization:
+        for field, value in changes.items():
+            setattr(organization, field, value)
+
+        self.db.flush()
+
+        return organization
+
+    def delete(self, organization: Organization) -> None:
+        self.db.delete(organization)
+        self.db.flush()
+
     def count(self) -> int:
         statement = select(func.count()).select_from(Organization)
 
