@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from app.api.v1.health import router as health_router
 from app.api.v1.organizations import router as organizations_router
+from app.api.v1.endpoints.projects import router as projects_router
 from app.core.config import get_settings
 
 
@@ -34,4 +35,10 @@ app.include_router(
     organizations_router,
     prefix="/api/v1",
     tags=["Organizations"],
+)
+
+app.include_router(
+    projects_router,
+    prefix="/api/v1",
+    tags=["Projects"],
 )
